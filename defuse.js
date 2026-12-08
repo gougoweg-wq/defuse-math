@@ -67,7 +67,7 @@ let timerOn = store.get('timer', diff !== 0);
 let LEVELS = [];
 function buildLevels() {
   LEVELS = topic === 'eq' ? EqGen.LEVELS.map(L => ({ name: L[lang], gen: L.gen, t: L.t }))
-    : AR.map((n, i) => ({ name: n[lang === 'en' ? 1 : 0], gen: 'ar', t: 150, lvl: Math.min(2, diff + (i >= 3 ? 1 : 0)) }));
+    : AR.map((n, i) => ({ name: n[lang === 'en' ? 1 : 0], gen: 'ar', t: 150, lvl: diff }));
 }
 const TM = () => [2, 1.75, 1.5][diff];
 const PEN = () => [4, 6, 8][diff];
@@ -159,8 +159,9 @@ function wirePoint(i) { const svg = $('harness'), r = svg.getBoundingClientRect(
 // ---------- ход игры ----------
 function newModule() {
   const L = LEVELS[lv];
-  if (L.gen === 'ar') { const p = MathGen.make(topic, L.lvl, lang); task = { eq: p.q + ' = ?', a: p.a, kind: p.kind, steps: p.steps, ask: w('Сколько получится?', 'What is the answer?'), ar: true, p }; }
-  else task = EqGen.make(L.gen, lang);
+  // сложность растёт внутри бомбы (модуль 1 → 5) и от бомбы к бомбе, не выходя за выбранный уровень
+  if (L.gen === 'ar') { const p = MathGen.make(topic, L.lvl, lang, undefined, Math.min(1, .6 * mod / 4 + .4 * lv / 4)); task = { eq: p.q + ' = ?', a: p.a, kind: p.kind, steps: p.steps, ask: w('Сколько получится?', 'What is the answer?'), ar: true, p }; }
+  else task = eqQueue[mod] || EqGen.make(L.gen, lang);
   vals = wireValues(task, NW()); hintStep = 0; busy = false;
   cur = { kind: task.kind, q: task.eq, a: task.a, won: false, first: true, hint: false };
   $('eq').textContent = task.eq; $('eq').className = 'eq' + (task.text ? ' text' : '') + (task.sys ? ' sys' : '');
@@ -176,7 +177,11 @@ function tick(t) {
   drawTimer(); window.B3D && B3D.urgency(1 - timeLeft / maxT);
   if (timeLeft <= 0) boom();
 }
+let eqQueue = [];
+// уравнения: 5 штук заранее, от простых к сложным (по размеру чисел и числу шагов)
+const eqScore = t => (t.eq.match(/\d+/g) || []).reduce((s, x) => s + +x, 0) + t.steps.length * 8 + (t.text ? 15 : 0);
 function startBomb() {
+  eqQueue = LEVELS[lv].gen === 'ar' ? [] : Array.from({ length: 5 }, () => EqGen.make(LEVELS[lv].gen, lang)).sort((a, b) => eqScore(a) - eqScore(b));
   window.__bombWant = lv >= 5 && topic === 'eq' ? 'c4' : 'dynamite'; window.B3D && B3D.reset(window.__bombWant);
   cancelAnimationFrame(raf); mod = 0; tripped = 0; paused = false; timeLeft = maxT = Math.round(LEVELS[lv].t * TM()); log[lv] = [];
   $('bombName').textContent = w('Изделие №', 'Device #') + (lv + 1); drawTimer(); newModule(); last = performance.now(); raf = requestAnimationFrame(tick);
@@ -292,7 +297,7 @@ addEventListener('resize', size); size();
 
 // ---------- меню-брифинг ----------
 function drawStatic() {
-  document.documentElement.lang = lang;
+  document.documentElement.lang = lang; document.title = w('Обезвредь бомбу', 'Defuse the Bomb');
   $('logo').textContent = w('Обезвредь бомбу', 'Defuse the bomb');
   $('pauseBtn').querySelector('span').textContent = w('Пауза', 'Pause');
   $('tutBtn').textContent = w('Как решать', 'How to solve'); $('hintBtn').textContent = w('Подсказка', 'Hint');

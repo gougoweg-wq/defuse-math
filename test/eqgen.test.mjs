@@ -7,7 +7,7 @@ function check(lv, p, lang) {
   const g = lv.gen, q = p.eq;
   if (p.kind === 'system') { const [e1, e2] = q.split('\n').map(s => { const [l, r] = js(s).split('='); return new Function('x', 'y', `return (${l})-(${r})`); }); const sols = []; for (let x = -30; x <= 30; x++) for (let y = -30; y <= 30; y++) if (!e1(x, y) && !e2(x, y)) sols.push(x); return sols.length === 1 && sols[0] === p.a; }
   if (p.kind === 'quad') { const r = roots(q, -30, 30); return r.length === 2 && p.a === (/larger|больший/.test(p.ask) ? Math.max(...r) : Math.min(...r)); }
-  if (p.kind === 'viet') { const r1 = +(js(q).match(/(?:is|has root|равен|имеет корень) (-?\d+)/)[1]);
+  if (p.kind === 'viet') { const r1 = +(js(q).match(/(?:is|has a root|равен|имеет корень) (-?\d+)/)[1]);
     if (/other root|второй корень/.test(q)) { const e = q.match(/(x² .*= 0)/)[1]; const r = roots(e, -30, 30); return r.length === 2 && r.includes(r1) && r.find(v => v !== r1) === p.a || (r.length === 1 && false); }
     if (/Find c|Найди c/.test(q)) { const bx = q.match(/x² ([+−]) (\d*)x/); const b = bx ? (bx[1] === '−' ? -1 : 1) * (bx[2] === '' ? 1 : +bx[2]) : 0; return p.a === -(r1 * r1 + b * r1); }
     const c = +js(q).match(/bx ([+-] \d+)/)[1].replace(' ', ''); return p.a === -(r1 * r1 + c) / r1; }

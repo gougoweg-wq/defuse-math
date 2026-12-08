@@ -1,13 +1,15 @@
 /* Генератор примеров (общий для игр magic-eggs и defuse-math).
    Работает и в браузере (window.MathGen), и в node (require/import).
-   make(topic, diff 0..2, lang 'ru'|'en', rnd?) -> {q, a, form:'expr'|'eq', steps:[...], traps:[...], topic}
+   make(topic, diff 0..2, lang 'ru'|'en', rnd?, stage 0..1?) -> {q, a, form:'expr'|'eq', steps:[...], traps:[...], topic}
    choices(problem, n, rnd?) -> n разных вариантов, среди них правильный */
 (function (root) {
   'use strict';
   const TOPICS = ['col', 'add', 'sub', 'mul', 'div', 'mix', 'frac', 'pct', 'eq'];
 
-  function make(topic, diff, lang, rnd) {
+  function make(topic, diff, lang, rnd, stage) {
     rnd = rnd || Math.random; diff = Math.max(0, Math.min(2, diff | 0));
+    // stage 0..1 — прогресс внутри раунда: в начале числа и типы из нижней части диапазона уровня
+    if (typeof stage === 'number') { const base = rnd, k = .45 + .55 * Math.max(0, Math.min(1, stage)); rnd = () => base() * k; }
     const R = (a, b) => a + Math.floor(rnd() * (b - a + 1));
     const pick = arr => arr[Math.floor(rnd() * arr.length)];
     const w = (ru, en) => (lang === 'en' ? en : ru);
@@ -64,7 +66,7 @@
         const set = [[[1, 2], [1, 3], [1, 4], [1, 5]], [[2, 3], [3, 4], [2, 5], [3, 5], [1, 6], [1, 8]], [[5, 6], [3, 8], [5, 8], [4, 7], [7, 10], [2, 9], [5, 12]]][diff];
         const [n, d] = pick(set), k = R(2, [6, 9, 12][diff]), N = d * k, r = n * k;
         const steps = [w(`1/${d} ${OF} ${N}: ${N} ÷ ${d} = ${k}`, `1/${d} of ${N}: ${N} ÷ ${d} = ${k}`)];
-        if (n > 1) steps.push(`${n}/${d} = ${n} × 1/${d}: ${k} × ${n} = ${r}`);
+        if (n > 1) steps.push(w(`${n}/${d} — значит ${k} умножаем на ${n}: ${k} × ${n} = ${r}`, `${n}/${d} is ${n} lots of 1/${d}: ${k} × ${n} = ${r}`));
         return { q: `${n}/${d} ${OF} ${N}`, a: r, steps, traps: [k, N - r, r + k] };
       },
       pct() {

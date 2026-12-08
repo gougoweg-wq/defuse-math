@@ -18,7 +18,7 @@ function solveText(q) {
 let n = 0, fails = 0;
 for (const lang of ['ru', 'en']) for (const t of G.TOPICS) for (let d = 0; d < 3; d++) {
   for (let i = 0; i < 500; i++) {
-    const p = G.make(t, d, lang); n++;
+    const p = G.make(t, d, lang, undefined, i % 3 === 0 ? undefined : (i % 11) / 10); n++;
     const v = solveText(p.q);
     if (!(Number.isInteger(p.a) && p.a >= 0 && v === p.a)) { fails++; if (fails < 15) console.log('BAD', t, d, lang, p.q, p.a, v); }
     if (!p.steps.length || p.steps.some(s => typeof s !== 'string' || /undefined|NaN/.test(s))) { fails++; console.log('steps', t, d, p.steps); }
