@@ -1,0 +1,9 @@
+{
+  "id": "defuse-math",
+  "title_ru": "Обезвредь бомбу",
+  "title_en": "Defuse the Bomb",
+  "topics": ["eq", "add", "sub", "mul", "div", "mix", "frac", "pct"],
+  "difficulties": ["easy", "medium", "hard"],
+  "thumbnail": "thumb.webp",
+  "entry": "index.html"
+}

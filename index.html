@@ -3,535 +3,220 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Обезвредь бомбу</title>
-<meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Inter:wght@500;700;800&family=Share+Tech+Mono&display=swap">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<title>Обезвредь бомбу · Defuse</title>
+<link rel="icon" href="data:,">
 <script>/* RTS-платформа: оболочку грузим только внутри /games/ (на GitHub Pages её нет) */if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
 <style>
-/* Layout: слева бомба с таймером и проводами, справа уравнение, ввод и разбор. Тёмный «бункер». */
+/* Арт-дирекшн: ящик сапёра и полевое руководство. Слева — устройство в оливковом кейсе (LCD-таймер, жгут проводов с бирками),
+   справа — страница бумажного руководства (машинописный шрифт, штампы). Один острый акцент — сигнальный оранжевый: ножницы и нужный провод.
+   Шрифты: Oswald (штампы и заголовки), IBM Plex Mono (текст руководства и числа), Share Tech Mono (цифры таймера). */
+@font-face{font-family:Oswald;font-weight:500;src:url(fonts/oswald-cyrillic-500-normal.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;font-display:swap}
+@font-face{font-family:Oswald;font-weight:500;src:url(fonts/oswald-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2212;font-display:swap}
+@font-face{font-family:Oswald;font-weight:700;src:url(fonts/oswald-cyrillic-700-normal.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;font-display:swap}
+@font-face{font-family:Oswald;font-weight:700;src:url(fonts/oswald-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2212;font-display:swap}
+@font-face{font-family:Plex;font-weight:400;src:url(fonts/ibm-plex-mono-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;font-display:swap}
+@font-face{font-family:Plex;font-weight:400;src:url(fonts/ibm-plex-mono-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2212,U+00B2,U+00B7,U+00D7,U+00F7;font-display:swap}
+@font-face{font-family:Plex;font-weight:600;src:url(fonts/ibm-plex-mono-cyrillic-600-normal.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;font-display:swap}
+@font-face{font-family:Plex;font-weight:600;src:url(fonts/ibm-plex-mono-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2212,U+00B2,U+00B7,U+00D7,U+00F7;font-display:swap}
+@font-face{font-family:LCD;src:url(fonts/share-tech-mono-latin-400-normal.woff2) format('woff2');font-display:swap}
 :root{
-  --bg:#0e1013; --panel:#171a1f; --panel2:#20242b; --line:#2e333c; --fg:#eef1f5; --muted:#9aa3b0;
-  --amber:#ffb020; --red:#ff3b30; --ok:#34d27b; --steel:#5b6573;
-  --f-display:"Russo One",system-ui,sans-serif; --f-body:"Inter",system-ui,-apple-system,sans-serif; --f-mono:"Share Tech Mono",ui-monospace,monospace;
+  --case:#22261b; --case2:#2f3526; --line:#4b5440; --steel:#8b927c; --mute:#c3c8b2;
+  --paper:#ece4cf; --paper2:#e0d5b8; --ink:#1e1c17; --ink2:#4d473a; --stamp:#a8350c; --orange:#ff6b1a; --ok:#5fd16f; --red:#e0392b;
+  --disp:Oswald,"Arial Narrow",Impact,sans-serif; --mono:Plex,"Courier New",monospace; --lcd:LCD,"Courier New",monospace;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .26 0 0 0 0 .18 0 0 0 .12 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
   color-scheme:dark;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{margin:0;min-height:100%}
-body{background:repeating-linear-gradient(45deg,#121418 0 22px,#101216 22px 44px);color:var(--fg);font:16px/1.45 var(--f-body);padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);overflow-x:hidden}
-#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
-.wrap{max-width:1000px;margin:0 auto;padding-block:14px 30px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
-header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
-.logo{font:400 24px/1 var(--f-display);letter-spacing:.03em;display:flex;align-items:center;gap:10px}
-.logo span{color:var(--red)}
-.hud{display:flex;gap:8px;flex-wrap:wrap}
-.ibtn{font:700 14px var(--f-body);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
-.ibtn[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
-.levels{display:flex;gap:8px;flex-wrap:wrap}
-.lv{font:700 13px var(--f-body);color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:0 14px;min-height:38px;cursor:pointer}
-.lv[aria-current="true"]{background:var(--amber);color:#1a1000;border-color:var(--amber)}
-.lv .st{color:var(--amber)}.lv[aria-current="true"] .st{color:#5a3a00}
-.game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
-@media (max-width:800px){.game{grid-template-columns:1fr}}
-.bomb{position:relative;background:linear-gradient(160deg,#2a2f37,#1a1d22);border:3px solid #0a0b0d;border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 50px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.06)}
-.bomb.shake{animation:shake .4s}
-@keyframes shake{25%{transform:translateX(-8px) rotate(-1deg)}75%{transform:translateX(8px) rotate(1deg)}}
-.bolts::before,.bolts::after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#9aa3b0,#3b424c);top:10px}
-.bolts::before{left:10px}.bolts::after{right:10px}
-.stage3d{position:relative;height:250px;margin:-6px -6px 0;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#2b313b,#0d0f12 75%)}
+html,body{margin:0;height:100%}
+body{background:var(--grain),radial-gradient(120% 90% at 30% 20%,#2c3223,#181b13);color:var(--paper);font:16px/1.45 var(--mono);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}
+.wrap{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:12px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));max-width:1280px;margin:0 auto}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
+.logo{font:700 24px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase;background:var(--orange);color:#1a0d04;padding:6px 12px 7px;transform:rotate(-1.2deg);box-shadow:2px 2px 0 #0008}
+.levels{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:thin;padding:2px}
+.lv{flex:0 0 auto;font:500 13px var(--disp);letter-spacing:.03em;text-transform:uppercase;color:var(--mute);background:var(--case2);border:1px solid var(--line);border-bottom:3px solid var(--line);padding:5px 9px;white-space:nowrap}
+.lv[aria-current="true"]{background:var(--paper);color:var(--ink);border-color:var(--paper);border-bottom-color:var(--stamp)}
+.lv .st{color:var(--orange);margin-left:4px}.lv[aria-current="true"] .st{color:var(--stamp)}
+.hud{display:flex;gap:6px;align-items:center}
+.score{font:700 18px var(--disp);color:var(--paper);background:var(--case);border:1px solid var(--line);padding:5px 10px;display:flex;gap:10px;align-items:baseline;font-variant-numeric:tabular-nums}
+.combo{color:var(--orange);font-size:15px;opacity:.3;transition:opacity .2s}.combo.on{opacity:1}
+.combo.pop{animation:pop .35s cubic-bezier(.2,1.6,.4,1)}@keyframes pop{40%{transform:scale(1.5)}}
+.ibtn{font:500 14px var(--disp);letter-spacing:.04em;text-transform:uppercase;background:var(--case2);color:var(--paper);border:1px solid var(--line);min-height:38px;padding:0 12px;display:flex;align-items:center;gap:6px}
+.ibtn svg{width:18px;height:18px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ibtn[aria-pressed="true"]{color:var(--orange);border-color:var(--orange)}
+.game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:14px;min-height:0}
+/* устройство */
+.device{position:relative;background:linear-gradient(#3a4130,#2a3021);border:2px solid #12140e;border-radius:6px;box-shadow:inset 0 1px 0 #5a6449,inset 0 -2px 0 #0006,0 14px 30px #0008;padding:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.device::before,.device::after{content:"";position:absolute;top:8px;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#c9cdb9,#4a4f40);box-shadow:0 1px 0 #000}
+.device::before{left:8px}.device::after{right:8px}
+.device.shake{animation:shake .38s}
+@keyframes shake{20%{transform:translate(-7px,2px) rotate(-.6deg)}50%{transform:translate(6px,-2px) rotate(.5deg)}80%{transform:translate(-3px,1px)}}
+.plate{display:flex;justify-content:space-between;font:500 12px var(--disp);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding:0 18px}
+.stage3d{position:relative;flex:1 1 0;min-height:90px;border-radius:4px;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#3b4232,#14170f 75%);border:1px solid #11130d}
 .stage3d canvas{display:block;width:100%;height:100%}
-.stage3d .load{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font:700 13px var(--f-body)}
-.credits{color:#6b7380;font-size:12px;margin:0;text-align:center}
-.timer{font:400 clamp(44px,9vw,72px)/1 var(--f-mono);color:var(--red);background:#120707;border:2px solid #3a0f0c;border-radius:12px;padding:10px 16px;text-align:center;text-shadow:0 0 14px rgba(255,59,48,.7);letter-spacing:.06em;font-variant-numeric:tabular-nums}
-.timer.calm{color:var(--amber);text-shadow:0 0 14px rgba(255,176,32,.6)}
-.timer.low{animation:blinkT .5s steps(2) infinite}
-@keyframes blinkT{50%{opacity:.35}}
-.timer.off{color:var(--steel);text-shadow:none;font-size:28px}
-.led{position:absolute;right:22px;top:26px;width:14px;height:14px;border-radius:50%;background:var(--red);box-shadow:0 0 12px var(--red);animation:led 1s infinite}
-@keyframes led{50%{opacity:.2}}
-.led.safe{background:var(--ok);box-shadow:0 0 12px var(--ok);animation:none}
-.wires{display:flex;flex-direction:column;gap:10px;padding:6px 4px}
-.wire{position:relative;height:16px;border-radius:9px;display:flex;align-items:center}
-.wire .l,.wire .r{height:100%;border-radius:9px;flex:1;transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
-.wire .l{border-radius:9px 0 0 9px}.wire .r{border-radius:0 9px 9px 0}
-.wire.cur{outline:2px dashed rgba(255,255,255,.35);outline-offset:4px}
-.wire.cut .l{transform:translateX(-10px) rotate(-8deg);transform-origin:left}
-.wire.cut .r{transform:translateX(10px) rotate(8deg);transform-origin:right}
-.wire.cut::after{content:"✂";position:absolute;left:50%;top:50%;transform:translate(-50%,-55%);font-size:20px}
-.wire.lost .l,.wire.lost .r{filter:grayscale(1) brightness(.5)}
-.bomb .info{display:flex;justify-content:space-between;padding:0 30px 0 18px;font:700 13px var(--f-body);color:var(--muted)}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
-.tag{font:800 12px var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--amber)}
-.eq{font:400 clamp(30px,5.4vw,48px)/1.2 var(--f-display);margin:0;letter-spacing:.02em;overflow-wrap:anywhere;white-space:pre-line}
-.eq.text{font:700 clamp(17px,2.6vw,21px)/1.45 var(--f-body);letter-spacing:0}
-.eq.sys{font-size:clamp(24px,4.4vw,34px);border-left:4px solid var(--amber);padding-left:12px}
-.ask{color:var(--muted);font-weight:700;margin:0}
-.input{display:flex;align-items:center;gap:10px}
-.input .x{font:400 30px var(--f-display);color:var(--muted)}
-.screen{flex:1;font:400 40px/62px var(--f-mono);text-align:right;background:#090a0c;border:2px solid var(--line);border-radius:12px;padding:0 16px;min-height:66px;color:var(--amber);font-variant-numeric:tabular-nums}
-.screen.empty{color:#3a3f48}
-.screen.bad{border-color:var(--red);animation:shake .35s}
-.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.key{font:400 26px var(--f-mono);min-height:56px;border-radius:12px;border:1px solid #3a404b;background:linear-gradient(#2b3039,#1d2027);color:var(--fg);cursor:pointer;box-shadow:0 5px 0 #08090b;transition:transform .06s,box-shadow .06s}
-.key:active,.key.press{transform:translateY(4px);box-shadow:0 1px 0 #08090b}
-.key.go{background:linear-gradient(#ff5a4f,#d12a20);border-color:#ff7a70;font:400 17px var(--f-display);box-shadow:0 5px 0 #6e130d}
-.key.go:active,.key.go.press{box-shadow:0 1px 0 #6e130d}
-.key.del{color:var(--muted)}
-.key.go{grid-column:1/-1}
-.key.neg{color:var(--amber)}
-.msg{min-height:24px;font:800 16px var(--f-body)}
-.msg.ok{color:var(--ok)}.msg.bad{color:var(--red)}
-.hint,.explain{background:#1d2530;border:1px solid #2f4a63;border-radius:12px;padding:10px 12px;font-weight:700;display:flex;flex-direction:column;gap:6px}
-.hint ol,.explain ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-family:var(--f-mono);font-size:17px}
-.explain{background:#2a1a1a;border-color:#6b2c2c}
-.explain h4{margin:0;font:800 12px var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:#ff9a90}
-.explain .ans{color:var(--amber)}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-.btn{font:800 15px var(--f-body);background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer}
-.btn.main{background:var(--amber);color:#1a1000;border-color:var(--amber)}
-.btn:disabled{opacity:.4;cursor:default}
-:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
-.overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:rgba(4,5,7,.78);backdrop-filter:blur(5px)}
-.modal{width:min(520px,100%);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:24px;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;animation:rise .4s cubic-bezier(.2,1.4,.4,1)}
-@keyframes rise{from{transform:translateY(24px) scale(.94);opacity:0}}
-.modal h3{font:400 26px/1.15 var(--f-display);margin:0}
-.modal p{margin:0;color:var(--muted)}
-.modal .big{font-size:58px;line-height:1}
-.rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;align-self:stretch;text-align:left}
-.rules li{background:var(--panel2);border-radius:10px;padding:8px 12px 8px 34px;position:relative;font-weight:700}
-.rules li::before{content:"✓";position:absolute;left:12px;color:var(--ok)}
-.sheet{align-self:stretch;background:#f2efe6;color:#1b1b1b;font:400 18px/1.7 var(--f-mono);padding:12px 16px;border-radius:8px;text-align:left;box-shadow:0 8px 20px rgba(0,0,0,.4);transform:rotate(-.6deg)}
-.sheet .h{font:800 12px var(--f-body);letter-spacing:.14em;color:#8a2a20;margin-bottom:4px}
-.sheet .tot{color:#c4241a;border-top:2px dashed #999;margin-top:4px}
-.stars{font-size:44px;letter-spacing:4px;color:var(--amber)}.stars .off{color:#3a3f48}
-details{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 16px}
-summary{cursor:pointer;font-weight:800;color:var(--muted)}
-table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
-th,td{text-align:left;padding:7px 6px;border-top:1px solid var(--line)}
-th{color:var(--muted);font-size:12px;border-top:0}
-.st-ok{color:var(--ok)}.st-mid{color:var(--amber)}.st-bad{color:var(--red)}
-.how{color:var(--muted);font-size:13px;margin:0}
-/* RTS iframe: вёрстка сама вписывается в рамку (data-rts-fit-off на .wrap, без scale из shell) */
-html.rts-embed-root .wrap{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:"hd hd" "lv lv" "bomb panel" "rep panel" "cr cr";gap:8px;padding-block:8px}
-html.rts-embed-root header{grid-area:hd}
-html.rts-embed-root .logo{font-size:18px}
-html.rts-embed-root .ibtn{min-height:32px;font-size:13px}
-html.rts-embed-root .levels{grid-area:lv;gap:5px}
-html.rts-embed-root .lv{min-height:26px;font-size:11px;padding:0 8px}
-html.rts-embed-root .game{display:contents}
-html.rts-embed-root .bomb{grid-area:bomb;min-height:0;padding:10px;gap:8px;border-radius:18px}
-html.rts-embed-root .bomb .info{padding:0 22px 0 14px;font-size:11px;gap:6px;white-space:nowrap}
-html.rts-embed-root .led{top:14px;right:12px;width:12px;height:12px}
-html.rts-embed-root .stage3d{flex:1 1 0;min-height:56px;height:auto;margin:0}
-html.rts-embed-root .timer{font-size:clamp(26px,6dvh,46px);padding:4px 8px}
-html.rts-embed-root .timer.off{font-size:16px}
-html.rts-embed-root .wires{gap:6px;padding:2px 4px}
-html.rts-embed-root .wire{height:10px}
-html.rts-embed-root .wire.cut::after{font-size:15px}
-html.rts-embed-root .how{display:none}
-html.rts-embed-root .panel{grid-area:panel;min-height:0;padding:12px;border-radius:18px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:auto auto auto auto auto minmax(0,1fr) auto;gap:0 12px}
-html.rts-embed-root .panel>*{grid-column:1;margin:0 0 8px}
-html.rts-embed-root .panel>.tag{grid-row:1}
-html.rts-embed-root .panel>.eq{grid-row:2}
-html.rts-embed-root .panel>.ask{grid-row:3}
-html.rts-embed-root .panel>.input{grid-row:4}
-html.rts-embed-root .panel>.msg{grid-row:5}
-html.rts-embed-root .panel>:is(.hint,.explain){grid-row:6/8;align-self:start;max-height:100%;overflow:auto}
-html.rts-embed-root .panel:has(>.explain:not([hidden]))>:is(.input,.msg){display:none}
-html.rts-embed-root .panel>.row{grid-column:2;grid-row:7;margin:6px 0 0;gap:6px}
-html.rts-embed-root .panel>.pad{grid-column:2;grid-row:1/7;margin:0;grid-template-rows:repeat(5,minmax(0,1fr));gap:6px}
-html.rts-embed-root .eq{font-size:clamp(20px,3.1vw,28px)}
-html.rts-embed-root .eq.text{font-size:15px}
-html.rts-embed-root .eq.sys{font-size:clamp(18px,3vw,28px)}
-html.rts-embed-root .input .x{font-size:22px}
-html.rts-embed-root .screen{font-size:28px;line-height:42px;min-height:46px}
-html.rts-embed-root .msg{min-height:20px;font-size:14px}
-html.rts-embed-root .hint,html.rts-embed-root .explain{font-size:13px;padding:8px 10px;gap:4px}
-html.rts-embed-root .hint ol,html.rts-embed-root .explain ol{font-size:13px}
-html.rts-embed-root .key{min-height:0;font-size:22px}
-html.rts-embed-root .key.go{font-size:15px}
-html.rts-embed-root .panel .row .btn{flex:1 1 auto;min-height:32px;font-size:12px;padding:0 8px}
-html.rts-embed-root details{grid-area:rep;padding:6px 12px;font-size:12px}
-html.rts-embed-root details[open]{position:fixed;inset:8px;z-index:15;overflow:auto}
-html.rts-embed-root .credits{grid-area:cr;font-size:11px;line-height:1.2}
-html.rts-embed-root .modal{padding:18px}
-@media (max-width:700px){
-  html.rts-embed-root .lv{font-size:10px;padding:0 6px;min-height:24px}
-  html.rts-embed-root .levels{gap:4px}
-  html.rts-embed-root .bomb .info{padding:0 18px 0 12px;font-size:10px}
-  html.rts-embed-root summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
-}
-@media (max-height:460px){
-  html.rts-embed-root .wires{gap:4px}
-  html.rts-embed-root .wire{height:7px}
-  html.rts-embed-root .timer{font-size:24px}
-  html.rts-embed-root .screen{font-size:22px;line-height:32px;min-height:36px}
-  html.rts-embed-root .wrap{gap:6px;padding-block:6px}
-  html.rts-embed-root .logo{font-size:15px}
-  html.rts-embed-root .ibtn{min-height:28px}
-  html.rts-embed-root .lv{min-height:22px;padding:0 5px}
-  html.rts-embed-root .levels{gap:3px}
-  html.rts-embed-root .panel{padding:8px 10px}
-  html.rts-embed-root .panel>*{margin-bottom:4px}
-  html.rts-embed-root .tag{font-size:10px}
-  html.rts-embed-root .eq{font-size:18px}
-  html.rts-embed-root .eq.text{font-size:13px}
-  html.rts-embed-root .eq.sys{font-size:17px}
-  html.rts-embed-root .ask{font-size:13px}
-  html.rts-embed-root .input .x{font-size:18px}
-  html.rts-embed-root .msg{min-height:16px;font-size:12px}
-  html.rts-embed-root .panel .row .btn{min-height:26px;font-size:11px}
-  html.rts-embed-root .key{font-size:18px}
-  html.rts-embed-root .key.go{font-size:13px}
-}
-@media (max-height:600px){
-  html.rts-embed-root .modal:has(>.sheet){width:min(720px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:8px 14px;align-items:start}
-  html.rts-embed-root .modal:has(>.sheet)>:not(.rules,.sheet){grid-column:1/-1;justify-self:center}
-  html.rts-embed-root .modal h3{font-size:21px}
-  html.rts-embed-root .rules li{padding:5px 10px 5px 30px;font-size:14px}
-  html.rts-embed-root .rules li::before{left:10px}
-  html.rts-embed-root .sheet{font-size:14px;line-height:1.6}
-  html.rts-embed-root .modal .big{font-size:44px}
-}
-@media (max-width:519px){html.rts-embed-root .wrap{display:flex;overflow-y:auto}}
-/* MG: меню тем/сложности, пауза, комбо, быстрые ответы */
-.mg-h{font:800 13px var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);align-self:flex-start;margin-top:4px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;align-self:stretch}
-.chip{font:800 17px var(--f-body);background:var(--panel2);color:var(--fg);border:2px solid var(--line);border-radius:999px;min-height:48px;padding:0 18px;cursor:pointer;transition:transform .1s}
-.chip:hover{transform:translateY(-2px)}
-.chip[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:#1a1000}
-.modal .btn.main.huge{font:400 24px var(--f-display);min-height:62px;padding:0 40px;margin-top:6px;box-shadow:0 6px 0 #8a5c00}
-.score{font:400 18px var(--f-display);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 14px;display:flex;align-items:center;gap:8px}
-.combo{color:var(--amber);font:400 18px var(--f-display);opacity:.35;transition:opacity .2s}
-.combo.on{opacity:1}
-.combo.pop{animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
-@keyframes pop{40%{transform:scale(1.5)}}
-.choices{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.choice{font:400 30px var(--f-mono);min-height:64px;border-radius:12px;border:2px solid #4a3a10;background:linear-gradient(#2e2610,#1e1a0c);color:var(--amber);cursor:pointer;box-shadow:0 5px 0 #08090b}
-.choice:hover{border-color:var(--amber)}
-.choice:active{transform:translateY(4px);box-shadow:0 1px 0 #08090b}
-.float{position:fixed;z-index:31;pointer-events:none;font:400 30px var(--f-display);color:var(--ok);text-shadow:0 2px 8px #000;animation:floatUp 1s ease-out forwards}
-.float.bad{color:var(--red)}
+.stage3d .load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font:500 13px var(--disp);letter-spacing:.1em;text-transform:uppercase}
+.stage3d svg.flat{position:absolute;inset:0;margin:auto;height:80%;width:auto}
+.lcdrow{display:flex;gap:10px;align-items:stretch}
+.lcd{flex:1;font:400 clamp(36px,5vw,60px)/1 var(--lcd);color:#ff4a2e;background:#140805;border:2px solid #050302;box-shadow:inset 0 0 18px #000;padding:6px 12px;text-align:center;letter-spacing:.08em;font-variant-numeric:tabular-nums;position:relative}
+.lcd::before{content:"88:88";position:absolute;inset:6px 12px;color:#ff4a2e14;text-align:center;pointer-events:none}
+.lcd.calm{color:#ffb21a}.lcd.calm::before{color:#ffb21a14}
+.lcd.low{animation:blinkT .5s steps(2) infinite}@keyframes blinkT{50%{opacity:.35}}
+.lcd.off{font:500 18px/1.6 var(--disp);letter-spacing:.12em;text-transform:uppercase;color:var(--steel);display:grid;place-items:center}.lcd.off::before{content:none}
+.mods{display:grid;grid-template-columns:repeat(5,14px);gap:6px;align-content:center;padding:0 4px}
+.mods i{width:14px;height:14px;border-radius:50%;background:#2a1410;border:1px solid #000;box-shadow:inset 0 2px 2px #0008}
+.mods i.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.mods i.cur{background:#5c2416;animation:blinkT 1s steps(2) infinite}
+#harness{display:block;width:100%;height:auto;max-height:42vh;flex:0 0 auto}
+.wire{cursor:pointer;outline:none}.wire:focus-visible .core{stroke-width:13}.wire:focus-visible .tg{stroke:var(--orange);stroke-width:3}
+.wire .hit{stroke:transparent;stroke-width:34;fill:none}
+.wire .core{fill:none;stroke-width:9;stroke-linecap:round}
+.wire .shine{fill:none;stroke:#fff6;stroke-width:2;stroke-linecap:round}
+.wire .half{transition:transform .45s cubic-bezier(.3,1.5,.5,1)}
+.wire.cut .hL{transform:translate(-8px,10px) rotate(-5deg)}
+.wire.cut .hR{transform:translate(8px,12px) rotate(6deg)}
+.wire.cut .tagg{transition:transform .6s ease-in,opacity .6s;transform:translateY(60px) rotate(20deg);opacity:0}
+.wire.tripped .core{stroke:#6b6b60!important}
+.wire.tripped{cursor:default}
+.wire.tripped .tg{fill:#bdb59f}
+.wire.dim{opacity:.3;cursor:default}
+.wire:not(.tripped):not(.dim):not(.cut):hover .core{filter:brightness(1.25)}
+.tg{fill:var(--paper);stroke:#1e1c17;stroke-width:2}
+.tgt{font:600 22px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.wire.need .tg{fill:var(--orange)}
+.wire.need .tagg{animation:sway .8s ease-in-out infinite alternate}
+@keyframes sway{to{transform:translateY(-5px)}}
+.term{fill:#1a1d14;stroke:#0b0c08}
+.termn{font:500 13px var(--disp);fill:var(--mute);text-anchor:middle;dominant-baseline:central}
+/* руководство */
+.manual{position:relative;background:var(--grain),var(--paper);color:var(--ink);border-radius:2px;box-shadow:0 1px 0 #fff4 inset,6px 10px 0 #0006,0 20px 40px #0007;padding:18px 22px 16px 34px;display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto;transform:rotate(.35deg)}
+.manual::before{content:"";position:absolute;left:14px;top:0;bottom:0;border-left:2px dashed #b4a98a}
+.stampline{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:2px solid var(--ink);padding-bottom:4px;font:700 13px var(--disp);letter-spacing:.12em;text-transform:uppercase}
+.stampline .r{color:var(--stamp)}
+.eq{font:600 clamp(26px,3.3vw,42px)/1.2 var(--mono);margin:6px 0 0;overflow-wrap:anywhere;white-space:pre-line;font-variant-numeric:tabular-nums}
+.eq.text{font:400 clamp(16px,1.6vw,19px)/1.5 var(--mono)}
+.eq.sys{border-left:5px solid var(--ink);padding-left:12px}
+.order{font:700 16px var(--disp);letter-spacing:.06em;text-transform:uppercase;margin:0;color:var(--ink2)}
+.order b{color:var(--stamp)}
+.note{margin:0;padding:10px 12px;border:2px solid var(--ink);background:var(--paper2);font-size:15px}
+.note h4{margin:0 0 4px;font:700 13px var(--disp);letter-spacing:.12em;text-transform:uppercase;color:var(--stamp)}
+.note ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:2px}
+.note li.ans{font-weight:600;color:var(--stamp)}
+.note.why{border-color:var(--stamp);transform:rotate(-.4deg)}
+.mbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.mbtn{font:700 14px var(--disp);letter-spacing:.06em;text-transform:uppercase;background:transparent;color:var(--ink);border:2px solid var(--ink);padding:7px 12px}
+.mbtn:disabled{opacity:.4;cursor:default}
+.how{font-size:13px;color:var(--ink2);margin:0}
+.credits{margin:0;font-size:11px;color:var(--steel);text-align:center}
+details.rts-teacher-only{font-size:13px;color:var(--mute)}
+details summary{cursor:pointer}
+table{border-collapse:collapse;font-size:13px;margin-top:6px}th,td{text-align:left;padding:4px 8px;border-top:1px solid var(--line)}
+/* листы-оверлеи */
+.overlay{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:rgba(14,16,10,.72)}
+.sheet{position:relative;width:min(560px,100%);max-height:100%;overflow:auto;background:var(--grain),var(--paper);color:var(--ink);padding:22px 26px 20px 36px;box-shadow:8px 12px 0 #0007;transform:rotate(-.6deg)}
+.sheet::before{content:"";position:absolute;left:16px;top:0;bottom:0;border-left:2px dashed #b4a98a}
+.sheet h3{font:700 30px/1.05 var(--disp);text-transform:uppercase;letter-spacing:.03em;margin:4px 0 8px}
+.sheet p{margin:6px 0}
+.sheet ul{margin:6px 0;padding-left:20px}
+.stamp{display:inline-block;font:700 15px var(--disp);letter-spacing:.14em;text-transform:uppercase;color:var(--stamp);border:3px solid var(--stamp);padding:2px 10px;transform:rotate(-4deg)}
+.stamp.big{font-size:34px;padding:2px 14px;position:absolute;right:22px;top:18px;opacity:.9}
+.stamp.big+h3{min-height:62px;padding-right:200px}
+.ex{background:#fff8;border:1px solid #b4a98a;padding:8px 12px;font-size:16px;line-height:1.7;margin:8px 0}
+.ex .tot{color:var(--stamp);border-top:2px dashed #b4a98a;margin-top:4px;font-weight:600}
+.go{font:700 20px var(--disp);letter-spacing:.06em;text-transform:uppercase;background:var(--orange);color:#1a0d04;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:10px 22px}
+.go:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.sec{font:700 15px var(--disp);letter-spacing:.06em;text-transform:uppercase;background:transparent;border:2px solid var(--ink);color:var(--ink);padding:9px 14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.stars{display:flex;gap:4px}
+.stat{display:grid;grid-template-columns:auto auto;gap:0 18px;justify-content:start;font-variant-numeric:tabular-nums}
+/* брифинг (меню) */
+#menu{align-items:stretch;justify-items:start;padding:clamp(10px,3vh,32px) clamp(10px,4vw,56px)}
+#menu .sheet{width:min(640px,100%);display:flex;flex-direction:column;gap:6px;transform:rotate(-.4deg)}
+#menu h1{font:700 clamp(36px,5vw,58px)/.95 var(--disp);text-transform:uppercase;margin:6px 0 0;letter-spacing:.01em}
+#menu h1 span{color:var(--stamp)}
+#menu .brief{margin:2px 0 4px;max-width:52ch;font-size:15px}
+.mh{font:700 13px var(--disp);letter-spacing:.14em;text-transform:uppercase;color:var(--ink2);margin:6px 0 0;border-bottom:1px solid #b4a98a}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.ck{display:flex;align-items:center;gap:10px;background:none;border:0;padding:5px 0;text-align:left;font:400 16px var(--mono);color:var(--ink);min-height:36px}
+.ck::before{content:"";flex:0 0 18px;height:18px;border:2px solid var(--ink);background:#fff6}
+.ck[aria-pressed="true"]::before{background:linear-gradient(45deg,transparent 42%,var(--stamp) 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,var(--stamp) 42% 58%,transparent 58%),#fff6}
+.ck[aria-pressed="true"]{font-weight:600}
+.ck .st{margin-left:auto;color:var(--stamp);font-size:13px}
+.lvls{display:flex;gap:8px;flex-wrap:wrap}
+.clr{font:700 15px var(--disp);letter-spacing:.06em;text-transform:uppercase;background:transparent;border:2px solid var(--ink);color:var(--ink);padding:6px 12px}
+.clr[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.lang{display:flex;gap:4px;margin-left:auto}
+.float{position:fixed;z-index:41;pointer-events:none;font:700 26px var(--disp);color:var(--ok);text-shadow:0 2px 0 #000;animation:floatUp 1s ease-out forwards;white-space:nowrap}
+.float.bad{color:#ff7a5c}
 @keyframes floatUp{to{transform:translateY(-70px);opacity:0}}
+
+@media (max-width:860px){.game{grid-template-columns:1fr;overflow:auto}.wrap{height:auto;min-height:100dvh}body{overflow:auto}.manual{transform:none}}
+@media (max-height:700px){.wrap{gap:6px;padding-top:8px}.logo{font-size:19px}.eq{font-size:clamp(22px,3vw,34px)}.lcd{font-size:34px;padding:3px 10px}.lcd::before{inset:3px 10px}.manual{padding:12px 16px 12px 30px;gap:5px}.note{font-size:14px;padding:6px 10px}#harness{max-height:38vh}}
+/* RTS iframe: всё в один экран, без прокрутки */
+html.rts-embed-root .wrap{padding:6px 8px;gap:6px}
+html.rts-embed-root .logo{font-size:16px;padding:4px 8px}
+html.rts-embed-root .lv{font-size:11px;padding:3px 6px}
+html.rts-embed-root .ibtn{min-height:30px;font-size:12px;padding:0 8px}
+html.rts-embed-root .lcd{font-size:clamp(24px,6vh,42px)}
+html.rts-embed-root .credits{display:none}
+html.rts-embed-root .how{display:none}
+html.rts-embed-root details.rts-teacher-only{font-size:11px}
+html.rts-embed-root details[open]{position:fixed;inset:8px;z-index:35;overflow:auto;background:var(--case);padding:10px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<canvas id="fx"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
 <div class="wrap" data-rts-fit-off="1">
   <header>
-    <div class="logo">💣 Обезвредь <span>бомбу</span></div>
+    <div class="logo" id="logo"></div>
+    <nav class="levels" id="levels"></nav>
     <div class="hud">
-      <div class="score" aria-live="polite">⭐ <span id="score">0</span> <span class="combo" id="combo">🔥×1</span></div>
-      <button class="ibtn" id="timerBtn" type="button" aria-pressed="true">⏱ Таймер</button>
-      <button class="ibtn" id="pauseBtn" type="button" aria-label="Пауза (P)">⏸ Пауза</button>
-      <button class="ibtn" id="mute" type="button" aria-label="Включить звук">🔇</button>
+      <div class="score" aria-live="polite"><span id="score">0</span><span class="combo" id="combo"></span></div>
+      <button class="ibtn" id="timerBtn" type="button" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><span></span></button>
+      <button class="ibtn" id="pauseBtn" type="button"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span></span></button>
+      <button class="ibtn" id="mute" type="button"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16 9l6 6M22 9l-6 6"/></svg></button>
     </div>
   </header>
-  <nav class="levels" id="levels" aria-label="Уровни"></nav>
   <div class="game">
-    <section class="bomb bolts" id="bomb">
-      <div class="led" id="led"></div>
-      <div class="info"><span id="bombName">Бомба №1</span><span id="wireInfo">Провода: 0/5</span></div>
-      <div class="stage3d" id="stage3d"><div class="load" id="load3d">Загружаю бомбу…</div></div>
-      <div class="timer" id="timer">02:00</div>
-      <div class="wires" id="wires"></div>
-      <p class="how">Каждый верный ответ перерезает провод. Ошибка — штраф по времени, серия без ошибок — бонус.</p>
+    <section class="device" id="device">
+      <div class="plate"><span id="bombName"></span><span id="modInfo"></span></div>
+      <div class="stage3d" id="stage3d"><div class="load" id="load3d"></div></div>
+      <div class="lcdrow"><div class="lcd" id="timer">00:00</div><div class="mods" id="mods"></div></div>
+      <svg id="harness" viewBox="0 0 400 230" role="group"></svg>
     </section>
-    <section class="panel">
-      <div class="tag" id="tag">Уровень</div>
+    <section class="manual" id="manual">
+      <div class="stampline"><span id="tag"></span><span class="r" id="tagR"></span></div>
       <p class="eq" id="eq"></p>
-      <p class="ask" id="ask">Найди x</p>
-      <div class="choices" id="choices" hidden></div>
-      <div class="input"><span class="x" id="xlab">x =</span><div class="screen empty" id="screen">?</div></div>
-      <div class="msg" id="msg"></div>
-      <div class="hint" id="hint" hidden></div>
-      <div class="explain" id="explain" hidden></div>
-      <div class="pad" id="pad"></div>
-      <div class="row"><button class="btn" id="tutBtn" type="button">📘 Как решать</button><button class="btn" id="hintBtn" type="button">Подсказка</button></div>
-      <p class="how">Можно печатать с клавиатуры, Enter — резать провод.</p>
+      <p class="order" id="order"></p>
+      <div class="note" id="hint" hidden></div>
+      <div class="note why" id="why" hidden></div>
+      <div class="mbtns"><button class="mbtn" id="tutBtn" type="button"></button><button class="mbtn" id="hintBtn" type="button"></button></div>
+      <p class="how" id="how"></p>
     </section>
   </div>
-  <details class="rts-teacher-only"><summary>Для учителя: как решал</summary><div id="report"></div></details>
-  <p class="credits">3D-модели: «Dynamite with Timer» — Hunter Paramore, «C4» — J-Toastie (Poly Pizza, CC BY 3.0)</p>
+  <div>
+    <details class="rts-teacher-only"><summary id="repSum"></summary><div id="report"></div></details>
+    <p class="credits">3D: «Dynamite with Timer» — Hunter Paramore, «C4» — J-Toastie (Poly Pizza, CC BY 3.0)</p>
+  </div>
 </div>
 
-<div class="overlay" id="start"><div class="modal">
-  <div class="big" aria-hidden="true">💣</div>
-  <h3>Обезвредь бомбу</h3>
-  <p>На бомбе 5 проводов. Реши пример — перережешь провод. Серия верных ответов даёт комбо и бонусное время.</p>
-  <div class="mg-h">Тема</div><div class="chips" id="topicChips"></div>
-  <div class="mg-h">Сложность</div><div class="chips" id="diffChips"></div>
-  <button class="btn main huge" id="playBtn" type="button">Начать ▶</button>
+<div class="overlay" id="menu"><div class="sheet">
+  <div class="row" style="margin:0"><span class="stamp" id="mStamp"></span><div class="lang"><button class="clr" data-lang="ru" type="button">RU</button><button class="clr" data-lang="en" type="button">EN</button></div></div>
+  <h1 id="mTitle"></h1>
+  <p class="brief" id="mBrief"></p>
+  <div class="mh" id="mTopic"></div><div class="checks" id="topicChecks"></div>
+  <div class="mh" id="mLevel"></div><div class="lvls" id="diffChecks"></div>
+  <div class="mh" id="mMode"></div><div class="lvls" id="modeChecks"></div>
+  <div class="row"><button class="go" id="playBtn" type="button"></button><span id="mLoad" class="how"></span></div>
 </div></div>
 
-<script>
-(function(){
-const $=id=>document.getElementById(id);
-const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
-const pick=a=>a[Math.floor(Math.random()*a.length)];
-/*MG-BEGIN общий генератор примеров: MG.make(тема, уровень 0..2) -> {q, a, topic} */
-const MG=(function(){
-  const LIM={add:[10,50,500],sub:[10,50,500],mulT:[5,10,12]};
-  const F={
-    add:l=>{const m=LIM.add[l],x=R(1,m),y=R(1,m);return{q:x+' + '+y,a:x+y}},
-    sub:l=>{const m=LIM.sub[l]*2,x=R(2,m),y=R(1,x-1);return{q:x+' − '+y,a:x-y}},
-    mul:l=>{const t=LIM.mulT[l],x=R(2,t),y=l==2?R(3,25):R(2,t);return{q:x+' × '+y,a:x*y}},
-    div:l=>{const t=LIM.mulT[l],y=R(2,t),a=l==2?R(3,25):R(2,t);return{q:(a*y)+' ÷ '+y,a:a}}};
-  function make(topic,level){const t=topic=='mix'?pick(['add','sub','mul','div']):topic;const p=F[t](level|0);p.topic=t;return p}
-  // 4 варианта ответа рядом с правильным (отрицательные — только если разрешены)
-  function choices(a,neg){const set=new Set([a]),sp=Math.max(3,Math.round(Math.abs(a)*.2));let g=0;
-    while(set.size<4&&g++<300){let c=a+R(-sp,sp);if(Math.random()<.25)c=a+pick([10,-10,1,-1]);if(!neg&&c<0)continue;set.add(c)}
-    const out=[...set];for(let i=out.length-1;i>0;i--){const j=R(0,i);[out[i],out[j]]=[out[j],out[i]]}return out}
-  return{make,choices};
-})();
-/*MG-END*/
-// красивая запись: x + 3, x − 3, 3x, x
-const sg=n=>n<0?' − '+(-n):' + '+n;
-const co=k=>k===1?'x':k+'x';
-const br=(a,b)=>(a===1?'':a)+'(x'+sg(b)+')';
-
-// генераторы: ответ — целое число 1..12, шаги — разбор без сюрпризов
-const GEN={
- brackets(){const x=R(1,12),a=R(2,6),b=pick([R(1,9),-R(1,Math.min(9,x-1||1))]);const c=a*(x+b);
-   return {eq:br(a,b)+' = '+c,a:x,kind:'Скобки',steps:['Раскрой скобки: '+co(a)+sg(a*b)+' = '+c,'Перенеси число: '+co(a)+' = '+c+(a*b<0?' + '+(-a*b):' − '+a*b)+' = '+(c-a*b),'x = '+(c-a*b)+' : '+a+' = '+x]}},
- both(){const x=R(1,12),c=R(1,5),a=c+R(2,5),b=R(1,15),d=(a-c)*x+b;
-   return {eq:co(a)+sg(b)+' = '+co(c)+sg(d),a:x,kind:'x в обеих частях',steps:['Иксы влево, числа вправо: '+co(a)+' − '+co(c)+' = '+d+' − '+b,(a-c===1?'x':(a-c)+'x')+' = '+(d-b),'x = '+(d-b)+' : '+(a-c)+' = '+x]}},
- twoBr(){const x=R(1,10),c=R(2,4),a=c+R(2,3),b=R(-3,6)||2,dd=R(1,8);const L=a*(x+b),d=(L-c*x)/c;
-   if(!Number.isInteger(d)||d===0)return GEN.twoBr();
-   const k=a-c,rhs=c*d-a*b;return {eq:br(a,b)+' = '+br(c,d),a:x,kind:'Скобки с двух сторон',steps:['Раскрой обе скобки: '+co(a)+sg(a*b)+' = '+co(c)+sg(c*d),'Иксы влево, числа вправо: '+co(a)+' − '+co(c)+' = '+(c*d)+(a*b<0?' + '+(-a*b):' − '+a*b),(k===1?'x':k+'x')+' = '+rhs,'x = '+rhs+' : '+k+' = '+x]}},
- frac(){if(Math.random()<.5){const x=R(1,12),b=pick([2,3,4,5]),a=R(1,9);const c=(x+a)/b;if(!Number.isInteger(c))return GEN.frac();
-     return {eq:'(x + '+a+') / '+b+' = '+c,a:x,kind:'Дроби',steps:['Умножь обе части на '+b+': x + '+a+' = '+(b*c),'x = '+(b*c)+' − '+a+' = '+x]}}
-   const x=R(2,12),b=pick([2,3,4]),dd=b+pick([2,3]),a=R(1,8);const c=(b*(x+a)-dd*x)/(-b)+0;const cc=(dd*(x+a)-b*x)/b; // (x+a)/b = (x+cc)/dd
-   const c2=(dd*(x+a))/b-x;if(!Number.isInteger(c2)||c2<=0||c2===a)return GEN.frac();
-   return {eq:'(x + '+a+') / '+b+' = (x + '+c2+') / '+dd,a:x,kind:'Дроби',steps:['Крест-накрест: '+dd+'(x + '+a+') = '+b+'(x + '+c2+')','Раскрой скобки: '+co(dd)+' + '+dd*a+' = '+co(b)+' + '+b*c2,'Иксы влево, числа вправо: '+co(dd-b)+' = '+(b*c2-dd*a),'x = '+(b*c2-dd*a)+' : '+(dd-b)+' = '+x]}},
- boss(){return pick([GEN.both,GEN.twoBr,GEN.frac,GEN.twoBr])()},
- minusBr(){const x=pick([R(-6,-1),R(1,10)]),b=R(2,5),c=pick([R(-5,-1),R(1,6)]),a=R(1,20),d=R(1,4);const e=a-b*(x-c)-d*x;const k=-(b+d),rhs=e-(a+b*c);
-   return {eq:a+' − '+b+'(x'+sg(-c)+') = '+lin(d,e),a:x,kind:'Минус перед скобкой',steps:['Раскрой скобки, минус меняет знаки: '+a+' − '+b+'x'+sg(b*c)+' = '+lin(d,e),'Сложи числа слева: '+lin(-b,a+b*c)+' = '+lin(d,e),'Иксы влево, числа вправо: '+lin(k,0)+' = '+num(rhs),'x = '+num(rhs)+' : '+(k<0?'('+num(k)+')':num(k))+' = '+num(x)]}},
- fracHard(){if(Math.random()<.6){const x=pick([R(-5,-1),R(1,9)]),ms=pick([[2,3],[3,2],[2,5],[5,2],[3,4],[4,3]]),m=ms[0],n=ms[1],pp=R(1,4),r=R(1,4),q=R(-6,8);const k=n*pp-m*r;const s2=n*(pp*x+q)/m-r*x;
-     if(Math.abs(k)<2||!Number.isInteger(s2))return GEN.fracHard();
-     return {eq:'('+lin(pp,q)+') / '+m+' = ('+lin(r,s2)+') / '+n,a:x,kind:'Хитрые дроби',steps:['Крест-накрест: '+n+'('+lin(pp,q)+') = '+m+'('+lin(r,s2)+')','Раскрой скобки: '+lin(n*pp,n*q)+' = '+lin(m*r,m*s2),'Иксы влево, числа вправо: '+lin(k,0)+' = '+num(m*s2-n*q),'x = '+num(m*s2-n*q)+' : '+(k<0?'('+num(k)+')':num(k))+' = '+num(x)]}}
-   const [a,b]=pick([[2,3],[3,4],[2,5],[4,6],[3,6],[4,5]]);const L=a*b/gcd(a,b);const x=R(1,5)*L;const c=x/a+x/b;const k=L/a+L/b;
-   return {eq:'x/'+a+' + x/'+b+' = '+c,a:x,kind:'Хитрые дроби',steps:['Умножь всё на '+L+' (общий знаменатель): '+lin(L/a,0)+' + '+lin(L/b,0)+' = '+c*L,lin(k,0)+' = '+c*L,'x = '+c*L+' : '+k+' = '+x]}},
- word(){const t=pick([
-   ()=>{const x=R(5,40),S=3*x+3;return {eq:'Сумма трёх последовательных чисел равна '+S+'. Найди меньшее из них.',a:x,steps:['Пусть меньшее — x, тогда числа x, x + 1, x + 2','x + (x + 1) + (x + 2) = '+S,'3x + 3 = '+S+', значит 3x = '+(S-3),'x = '+(S-3)+' : 3 = '+x]}},
-   ()=>{const x=R(6,15),k=R(2,8),S=2*x+k;return {eq:'Брат старше сестры на '+yrs(k)+'. Вместе им '+yrs(S)+'. Сколько лет сестре?',a:x,steps:['Сестре x лет, брату x + '+k,'x + (x + '+k+') = '+S,'2x = '+S+' − '+k+' = '+(S-k),'x = '+(S-k)+' : 2 = '+x]}},
-   ()=>{const w=R(3,20),k=R(2,10),P=4*w+2*k;return {eq:'Периметр прямоугольника '+P+' см. Длина на '+k+' см больше ширины. Найди ширину.',a:w,steps:['Ширина x, длина x + '+k,'2(x + x + '+k+') = '+P,'4x + '+2*k+' = '+P+', значит 4x = '+(P-2*k),'x = '+(P-2*k)+' : 4 = '+w]}},
-   ()=>{const x=R(2,15),a=R(3,6),b=R(1,10),c=(a-1)*x-b;if(c<=0)return null;return {eq:'Задумали число, умножили на '+a+' и отняли '+b+'. Получилось столько же, сколько если к числу прибавить '+c+'. Что за число?',a:x,steps:[a+'x − '+b+' = x + '+c,a+'x − x = '+c+' + '+b,(a-1)+'x = '+(c+b),'x = '+(c+b)+' : '+(a-1)+' = '+x]}},
-   ()=>{const s=R(5,12),t=R(1,10),f=3*s+2*t;return {eq:'Отцу '+yrs(f)+', сыну '+yrs(s)+'. Через сколько лет отец будет ровно в 3 раза старше сына?',a:t,steps:['Через x лет: отцу '+f+' + x, сыну '+s+' + x',f+' + x = 3('+s+' + x)',f+' + x = '+3*s+' + 3x, значит '+(f-3*s)+' = 2x','x = '+(f-3*s)+' : 2 = '+t]}}
-  ])();if(!t)return GEN.word();t.kind='Задачи на уравнение';t.text=true;t.ask='Ответ (одно число)';return t},
- system(){const x=pick([R(-5,-1),R(1,8)]),y=R(-5,8),a=R(1,4),b=R(1,4),d=R(1,4),e=R(1,4);const c=a*x+b*y,f=d*x-e*y,k=a*e+d*b;
-   const l1=lin2(a,b)+' = '+num(c),l2=lin2(d,-e)+' = '+num(f);
-   return {eq:l1+'\n'+l2,a:x,kind:'Системы',sys:true,ask:'Найди x',steps:[(e===1?'Умножим второе на '+b+': ':b===1?'Умножим первое на '+e+': ':'Умножим первое на '+e+', второе на '+b+': ')+lin2(a*e,b*e)+' = '+num(c*e)+' и '+lin2(d*b,-e*b)+' = '+num(f*b),'Сложим — y пропадает: '+lin(k,0)+' = '+num(c*e+f*b),'x = '+num(c*e+f*b)+' : '+k+' = '+num(x)]}},
- hard(){return pick([GEN.minusBr,GEN.fracHard,GEN.system,GEN.minusBr,GEN.word])()},
- quad(){let r1=R(-9,9),r2=R(-9,9);if(r1===r2||(r1===0&&r2===0))return GEN.quad();const S=r1+r2,P=r1*r2;const big=Math.random()<.5;const ans=big?Math.max(r1,r2):Math.min(r1,r2);const [lo,hi]=[Math.min(r1,r2),Math.max(r1,r2)];
-   return {eq:quadEq(-S,P),a:ans,kind:'Квадратные',ask:big?'Найди больший корень':'Найди меньший корень',steps:['По теореме Виета: x₁ + x₂ = '+num(S)+', x₁ · x₂ = '+num(P),'Подбери два числа: их произведение '+num(P)+', а сумма '+num(S)+(P<0?' (знаки разные)':P>0&&S<0?' (оба отрицательные)':P>0?' (оба положительные)':''),'Корни: '+num(lo)+' и '+num(hi)+', значит '+(big?'больший':'меньший')+' — '+num(ans)]}},
- viet(){const r1=pick([R(-8,-1),R(1,9)]);let r2=pick([R(-8,-1),R(1,9)]);if(r2===r1)r2=r1+R(1,4);const S=r1+r2,P=r1*r2;const v=R(0,2);
-   if(v===0)return {eq:'Один корень уравнения '+quadEq(-S,P)+' равен '+num(r1)+'. Найди второй корень.',a:r2,kind:'Виет',text:true,ask:'Второй корень',steps:['По Виету сумма корней: x₁ + x₂ = '+num(S),num(r1)+' + x₂ = '+num(S),'x₂ = '+num(S)+(r1<0?' + '+(-r1):' − '+r1)+' = '+num(r2)]};
-   if(v===1)return {eq:'Уравнение '+quadEq(-S,null)+' + c = 0 имеет корень '+num(r1)+'. Найди c.',a:P,kind:'Виет',text:true,ask:'c =',steps:['Сумма корней: x₁ + x₂ = '+num(S)+', значит второй корень '+num(S)+(r1<0?' + '+(-r1):' − '+r1)+' = '+num(r2),'По Виету c — это произведение корней','c = '+num(r1)+' · '+(r2<0?'('+num(r2)+')':num(r2))+' = '+num(P)]};
-   return {eq:'Уравнение x² + bx '+(P<0?'− '+(-P):'+ '+P)+' = 0 имеет корень '+num(r1)+'. Найди b.',a:-S,kind:'Виет',text:true,ask:'b =',steps:['Произведение корней: x₁ · x₂ = '+num(P)+', значит второй корень '+num(P)+' : '+(r1<0?'('+num(r1)+')':num(r1))+' = '+num(r2),'Сумма корней '+num(r1)+' + '+(r2<0?'('+num(r2)+')':num(r2))+' = '+num(S)+', а по Виету она равна −b','b = '+num(-S)]}}
-};
-function quadEq(b,c){let s='x²';if(b)s+=b===1?' + x':b===-1?' − x':b<0?' − '+(-b)+'x':' + '+b+'x';if(c!=null){if(c)s+=c<0?' − '+(-c):' + '+c;s+=' = 0'}return s}
-function yrs(n){const d=n%10,h=n%100;return n+' '+(d===1&&h!==11?'год':d>=2&&d<=4&&(h<12||h>14)?'года':'лет')}
-function gcd(a,b){return b?gcd(b,a%b):a}
-function num(n){return n<0?'−'+(-n):String(n)}
-function lin(k,c){let s=k===0?'':k===1?'x':k===-1?'−x':(k<0?'−'+(-k):k)+'x';if(c){s+=s?(c<0?' − '+(-c):' + '+c):num(c)}else if(!s)s='0';return s}
-function lin2(a,b){let s=a===1?'x':a===-1?'−x':num(a)+'x';s+=b<0?' − '+(b===-1?'':-b)+'y':' + '+(b===1?'':b)+'y';return s}
-const EQ_LEVELS=[{name:'Скобки',gen:'brackets',t:150},{name:'x с двух сторон',gen:'both',t:150},{name:'Скобки с двух сторон',gen:'twoBr',t:200},{name:'Дроби',gen:'frac',t:200},{name:'Финал I',gen:'boss',t:180},{name:'Минус перед скобкой',gen:'minusBr',t:220},{name:'Хитрые дроби',gen:'fracHard',t:260},{name:'Задачи',gen:'word',t:280},{name:'Системы',gen:'system',t:280},{name:'Хардкор',gen:'hard',t:240},{name:'Квадратные (Виет)',gen:'quad',t:240},{name:'Виет: хитрости',gen:'viet',t:260}];
-let LEVELS=EQ_LEVELS;
-// меню: тема и сложность
-const TOPICS=[['eq','Уравнения'],['add','Сложение'],['sub','Вычитание'],['mul','Умножение'],['div','Деление'],['mix','Смешанное']];
-const DIFFS=['Лёгкий','Средний','Сложный'];
-const KIND={add:'Сложение',sub:'Вычитание',mul:'Умножение',div:'Деление'};
-let topic='eq',diff=1;try{const m=JSON.parse(localStorage.getItem('defuse-menu')||'{}');if(TOPICS.some(t=>t[0]===m.topic))topic=m.topic;if(m.diff>=0&&m.diff<=2)diff=m.diff}catch(e){}
-const TM=()=>[2,1.75,1.5][diff];           // таймеры щедрее исходных
-const PEN=()=>[5,7,10][diff];              // штраф за ошибку, сек
-const AR_NAMES=['Разминка','Провода','Двойной заряд','Ловушка','Финал'];
-function arLevels(){return AR_NAMES.map((n,i)=>({name:n,gen:'ar',t:60,lvl:Math.min(2,diff+(i>=3?1:0))}))}
-GEN.ar=function(){const p=MG.make(topic,LEVELS[lv].lvl);const op=p.q.split(' ');
-  const steps=p.topic==='div'?[p.q+' — какое число умножить на '+op[2]+', чтобы получить '+op[0]+'?',p.a+' × '+op[2]+' = '+op[0],p.q+' = '+p.a]
-   :p.topic==='mul'?[p.q+' — это '+op[0]+', взятое '+op[2]+' раз',p.q+' = '+p.a]
-   :p.topic==='sub'?['Проверка вычитания сложением: ? + '+op[2]+' = '+op[0],p.q+' = '+p.a]
-   :['Сложи сначала десятки, потом единицы',p.q+' = '+p.a];
-  return{eq:p.q+' = ?',a:p.a,kind:KIND[p.topic],ask:'Сколько получится?',ar:true,steps}};
-let score=0,streak=0,bestStreak=0,maxT=1;
-
-const TUT=[
- {title:'Уравнения со скобками',rules:['Сначала раскрой скобки: множитель умножаем на каждое слагаемое','Число переносим в другую часть — знак меняется','Делим на число перед x'],ex:['3(x + 4) = 27','3x + 12 = 27','3x = 27 − 12 = 15','x = 15 : 3'],tot:'x = 5'},
- {title:'x с двух сторон',rules:['Все иксы собираем слева, все числа справа','При переносе знак меняется: +2x → −2x','Приводим подобные и делим'],ex:['5x + 3 = 2x + 15','5x − 2x = 15 − 3','3x = 12'],tot:'x = 4'},
- {title:'Скобки с двух сторон',rules:['Раскрой обе скобки','Дальше как обычно: иксы влево, числа вправо','Проверь знаки перед скобкой'],ex:['4(x + 1) = 2(x + 7)','4x + 4 = 2x + 14','4x − 2x = 14 − 4','2x = 10'],tot:'x = 5'},
- {title:'Уравнения с дробями',rules:['Одна дробь: умножь обе части на знаменатель','Две дроби: умножаем крест-накрест','Потом раскрываем скобки и решаем как обычно'],ex:['(x + 4) / 5 = (x − 2) / 2','2(x + 4) = 5(x − 2)','2x + 8 = 5x − 10','18 = 3x'],tot:'x = 6'},
- {title:'Финальная бомба',rules:['Здесь всё вперемешку','Сначала посмотри, есть ли скобки или дроби','Не спеши: каждая ошибка — минус 10 секунд'],ex:['Скобки → раскрыть','Дроби → умножить','Иксы влево, числа вправо'],tot:'и делим'},
- {title:'Минус перед скобкой',rules:['Минус перед скобкой меняет знак КАЖДОГО слагаемого внутри','−3(x − 2) = −3x + 6','Ответ может быть отрицательным: кнопка «−»'],ex:['7 − 3(x − 2) = 2x + 3','7 − 3x + 6 = 2x + 3','13 − 3x = 2x + 3','−5x = −10'],tot:'x = 2'},
- {title:'Хитрые дроби',rules:['Две дроби через «=» — крест-накрест','Сумма дробей — умножь всё на общий знаменатель','Скобки после умножения раскрывай аккуратно'],ex:['x/3 + x/4 = 14','· 12:  4x + 3x = 168','7x = 168'],tot:'x = 24'},
- {title:'Задачи на уравнение',rules:['Обозначь неизвестное через x','Запиши, что чему равно — это и есть уравнение','Реши и проверь, подходит ли ответ по смыслу'],ex:['Брат старше сестры на 4 года, вместе 20','x + (x + 4) = 20','2x = 16'],tot:'сестре 8'},
- {title:'Системы уравнений',rules:['Цель — убрать одну переменную','Умножь уравнения так, чтобы при y были одинаковые числа с разными знаками','Сложи уравнения — y пропадёт'],ex:['2x + y = 7','x − y = 2','сложим: 3x = 9'],tot:'x = 3'},
- {title:'Хардкор',rules:['Всё сложное вперемешку','Отрицательные ответы — через «−»','Ошибка — минус 10 секунд, думай до выстрела'],ex:['Минус перед скобкой','Дроби крест-накрест','Системы и задачи'],tot:'удачи, сапёр'},
- {title:'Квадратные уравнения: теорема Виета',rules:['Для x² + bx + c = 0: x₁ + x₂ = −b, x₁ · x₂ = c','Сначала подбери пары множителей числа c','Из них выбери пару с нужной суммой','c < 0 — знаки корней разные; c > 0 и b > 0 — оба отрицательные'],ex:['x² − 7x + 12 = 0','x₁ + x₂ = 7, x₁ · x₂ = 12','пары: 1·12, 2·6, 3·4 → сумма 7'],tot:'x₁ = 3, x₂ = 4'},
- {title:'Виет: хитрости',rules:['Знаешь один корень — второй найдёшь через сумму или произведение','c — это произведение корней','b — это сумма корней со знаком минус'],ex:['x² − 9x + c = 0, корень 4','второй: 9 − 4 = 5','c = 4 · 5'],tot:'c = 20'}];
-const WIRE=[['#e53935','#ff6b5e'],['#1e88e5','#5fb3ff'],['#fdd835','#ffee75'],['#43a047','#7ad67e'],['#f5f5f5','#cfcfcf']];
-
-let lv=0,wi=0,task=null,input='',busy=false,timerOn=true,timeLeft=0,last=0,raf=0,paused=false,hintStep=0,wrongs=0,waitNext=false,cur=null,lost=0;
-let log=LEVELS.map(()=>[]);
-let best={};const bestKey=()=>topic==='eq'?'bombBest':'bombBest-'+topic+diff;function loadBest(){best={};try{best=JSON.parse(localStorage.getItem(bestKey())||'{}')||{}}catch(e){}}loadBest();
-
-// звук
-let ac=null,muted=true;try{muted=localStorage.getItem('mg-sound')!=='1'}catch(e){}function audio(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}}
-addEventListener('pointerdown',audio);addEventListener('keydown',audio);
-function tone(f,d,type='square',v=.05,delay=0){if(!ac||muted)return;const t=ac.currentTime+delay;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
-function noise(d,v=.3){if(!ac||muted)return;const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=(Math.random()*2-1)*(1-i/c.length);const s=ac.createBufferSource();s.buffer=b;const g=ac.createGain();g.gain.value=v;s.connect(g).connect(ac.destination);s.start()}
-const sCut=()=>{noise(.08,.25);tone(1200,.06,'square',.05,.02)};
-const sBad=()=>tone(140,.25,'sawtooth',.07);
-const sTick=()=>tone(900,.03,'square',.025);
-const sBoom=()=>{noise(1.2,.6);tone(60,.8,'sine',.3)};
-const sWin=()=>[523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.07,i*.1));
-
-// частицы
-const fx=$('fx'),ctx=fx.getContext('2d');let parts=[],on=false;
-const DPR=Math.min(devicePixelRatio,1.5);
-function size(){fx.width=innerWidth*DPR;fx.height=innerHeight*DPR}
-function burst(x,y,n,C){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=2+Math.random()*7;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-3,l:1,r:3+Math.random()*5,c:C[i%C.length]})}if(!on)loop()}
-function loop(){on=true;const d=DPR;ctx.clearRect(0,0,fx.width,fx.height);parts=parts.filter(p=>p.l>0);parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.22;p.l-=.017;ctx.globalAlpha=Math.max(0,p.l);ctx.fillStyle=p.c;ctx.fillRect(p.x*d,p.y*d,p.r*d,p.r*d)});ctx.globalAlpha=1;if(parts.length)requestAnimationFrame(loop);else on=false}
-
-function fmtT(s){s=Math.max(0,Math.ceil(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
-function drawTimer(){const t=$('timer');if(!timerOn){t.textContent='без таймера';t.className='timer off';return}t.textContent=fmtT(timeLeft);t.className='timer'+(timeLeft>45?' calm':'')+(timeLeft<=15?' low':'')}
-function drawWires(){const W=$('wires');W.replaceChildren();for(let i=0;i<5;i++){const w=el('div','wire'+(i<wi?(log[lv][i]&&log[lv][i].won?' cut':' lost'):i===wi?' cur':''));const l=el('div','l'),r=el('div','r');l.style.background=r.style.background='linear-gradient('+WIRE[i][1]+','+WIRE[i][0]+')';w.append(l,r);W.append(w)}$('wireInfo').textContent='Провода: '+Math.min(wi,5)+'/5'}
-function drawLevels(){const nav=$('levels');nav.replaceChildren();LEVELS.forEach((L,i)=>{const b=el('button','lv',(i+1)+'. '+L.name);b.type='button';b.setAttribute('aria-current',String(i===lv));if(best[i])b.append(el('span','st',' '+'★'.repeat(best[i])));b.onclick=()=>go(i);nav.append(b)})}
-function newWire(){task=GEN[LEVELS[lv].gen]();input='';hintStep=0;wrongs=0;waitNext=false;cur={kind:task.kind,q:task.eq,a:task.a,won:false,first:true,hint:false};
-  $('eq').textContent=task.eq;$('eq').className='eq'+(task.text?' text':'')+(task.sys?' sys':'');$('ask').textContent=task.ask||'Найди x';$('xlab').textContent=task.ar?'=':'x =';
-  const ch=$('choices');ch.replaceChildren();ch.hidden=diff!==0;if(diff===0)MG.choices(task.a,task.a<0||(topic==='eq'&&lv>=5)).forEach(c=>{const b=el('button','choice',num(c));b.type='button';b.onclick=()=>{if(busy||waitNext)return;input=String(c);drawScreen();submit();if(!cur.won){b.disabled=true;b.style.opacity=.3}};ch.append(b)});$('tag').textContent=LEVELS[lv].name+' · провод '+(wi+1)+' из 5';$('msg').textContent='';$('msg').className='msg';$('hint').hidden=true;$('explain').hidden=true;$('hintBtn').disabled=false;$('hintBtn').textContent='Подсказка';drawScreen();drawWires()}
-function drawScreen(){const s=$('screen');s.textContent=input?input.replace('-','−'):'?';s.classList.toggle('empty',!input)}
-function tick(t){if(!timerOn||busy&&!waitNext){last=t;raf=requestAnimationFrame(tick);return}const dt=(t-last)/1000;last=t;if(!paused&&!waitNext){const before=Math.ceil(timeLeft);timeLeft-=dt;if(Math.ceil(timeLeft)<before&&timeLeft<=15)sTick()}drawTimer();window.B3D&&B3D.urgency(timerOn?1-timeLeft/maxT:0);if(timeLeft<=0){boom();return}raf=requestAnimationFrame(tick)}
-function startBomb(){window.B3D&&B3D.reset(lv>=5?'c4':'dynamite');cancelAnimationFrame(raf);wi=0;lost=0;busy=false;paused=false;timeLeft=maxT=Math.round(LEVELS[lv].t*TM());log[lv]=[];$('led').className='led';$('bombName').textContent='Бомба №'+(lv+1);drawTimer();newWire();last=performance.now();raf=requestAnimationFrame(tick)}
-function press(k){if(waitNext&&k==='go'){waitNext=false;nextWire();return}if(busy)return;if(k==='del')input=input.slice(0,-1);else if(k==='go'){submit();return}else if(k==='neg')input=input.startsWith('-')?input.slice(1):'-'+input;else if(input.replace('-','').length<4)input=(input==='0'?'':input==='-0'?'-':input)+k;drawScreen()}
-function submit(){if(!input||input==='-'||busy)return;const v=+input;
-  if(v===task.a){busy=true;cur.won=true;sCut();
-    if(cur.first){streak++;bestStreak=Math.max(bestStreak,streak)}const mult=1+Math.min(streak,4)*.5,pts=Math.round((cur.first?100:40)*mult);score+=pts;
-    const bonus=cur.first&&timerOn?3:0;timeLeft+=bonus;showScore(true);
-    {const r=$('screen').getBoundingClientRect();floatText(r.left+r.width/2,r.top,'+'+pts+(mult>1?' ×'+mult:'')+(bonus?' · +'+bonus+'с':''),'')}window.B3D&&B3D.cut();$('msg').className='msg ok';$('msg').textContent=pick(['Чисто!','Провод перерезан.','Так держать!','Минус один.']);
-    const ws=$('wires').children[wi];if(ws){ws.className='wire cut';const r=ws.getBoundingClientRect();burst(r.left+r.width/2,r.top,24,['#ffb020','#fff','#ff6b5e'])}setTimeout(()=>{nextWire()},650)}
-  else{cur.first=false;wrongs++;streak=0;showScore(false);sBad();{const r=$('screen').getBoundingClientRect();floatText(r.left+r.width/2,r.top,timerOn?'−'+PEN()+' с':'мимо','bad')}window.B3D&&B3D.wrong();const s=$('screen');s.classList.remove('bad');void s.offsetWidth;s.classList.add('bad');const b=$('bomb');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
-    if(timerOn)timeLeft-=PEN();$('msg').className='msg bad';$('msg').textContent=(task.ar?'':'x = ')+input.replace('-','−')+' не подходит'+(timerOn?' · −'+PEN()+' сек':'')+'. Подставь и проверь.';input='';drawScreen();drawTimer();
-    if(wrongs===2)showHint(true);if(wrongs>=3){busy=true;showExplain()}}}
-const METHOD_HINTS={
- 'Скобки':['Раскрой скобки: умножь число перед скобкой на каждое слагаемое внутри.','Перенеси свободные числа на другую сторону уравнения.','Собери x с одной стороны и подели на коэффициент при x.'],
- 'x в обеих частях':['Собери все x в одной части, все числа — в другой.','Сведи уравнение к виду «коэффициент · x = число».','Подели обе части на коэффициент при x.'],
- 'Скобки с двух сторон':['Раскрой скобки в обеих частях уравнения.','Перенеси слагаемые с x влево, числа — вправо.','Подели на коэффициент при x.'],
- 'Дроби':['Убери знаменатель: умножь обе части на общее число.','Реши линейное уравнение после умножения.','Подели на коэффициент при x, если нужно.'],
- 'Минус перед скобкой':['Минус перед скобкой меняет знак у каждого слагаемого внутри.','Сложи числа с одной стороны, x — с другой.','Подели на коэффициент при x.'],
- 'Хитрые дроби':['Приведи дроби к общему знаменателю или умножь всё на него.','Перенеси слагаемые и оставь x с одной стороны.','Подели на коэффициент при x.'],
- 'Системы':['Умножь одно или оба уравнения, чтобы сократить одну переменную.','Сложи или вычти уравнения, чтобы убрать y.','Найди x из уравнения с одной переменной.'],
- 'Квадратные':['По коэффициентам выпиши сумму и произведение корней (не вычисляя их).','Подбери два числа с такой суммой и произведением.','Укажи нужный корень по условию (больший или меньший).'],
- 'Виет':['Используй связь корней с коэффициентами (сумма и произведение).','Найди второй корень через сумму или произведение, не подставляя ответ.','Запиши искомую величину из условия.']
-};
-function hintList(){
- if(task.sys)return METHOD_HINTS['Системы'];
- if(task.kind&&METHOD_HINTS[task.kind])return METHOD_HINTS[task.kind];
- if(task.text)return ['Запиши неизвестное как x и составь уравнение по условию.','Перенеси слагаемые: x — в одну сторону, числа — в другую.','Сведи к «коэффициент · x = число» и раздели обе части на коэффициент.'];
- return ['Перенеси слагаемые: x — в одну сторону, числа — в другую.','Сведи к «коэффициент · x = число» и раздели обе части на коэффициент.'];
-}
-function showHint(all){if(busy)return;const L=hintList();hintStep=all?L.length:Math.min(L.length,hintStep+1);cur.hint=true;const h=$('hint');h.hidden=false;h.replaceChildren(el('b',null,'Подсказка'));const ol=el('ol');L.slice(0,hintStep).forEach(x=>ol.append(el('li',null,x)));h.append(ol);const b=$('hintBtn');if(hintStep>=L.length){b.disabled=true;b.textContent='Подсказка ✓'}else b.textContent='Ещё шаг ('+hintStep+'/'+L.length+')'}
-function showExplain(){$('hint').hidden=true;const e=$('explain');e.hidden=false;e.replaceChildren(el('h4',null,'Разбор'));const ol=el('ol');task.steps.forEach((x,i,a)=>ol.append(el('li',i===a.length-1?'ans':null,x)));e.append(ol);
-  const b=el('button','btn main','Понятно, дальше ▶');b.type='button';b.onclick=()=>{if(waitNext){waitNext=false;nextWire()}};e.append(b);waitNext=true;cur.won=false;lost++;setTimeout(()=>b.focus(),50)}
-function nextWire(){log[lv].push(cur);report();wi++;busy=false;if(wi>=5){defused();return}newWire()}
-function stars(){const l=log[lv];const clean=l.filter(x=>x.won&&x.first).length;return clean>=5?3:clean>=3?2:1}
-function modal(title,big,body,btns){const ov=el('div','overlay');const m=el('div','modal');m.append(el('div','big',big),el('h3',null,title));if(body)m.append(body);const row=el('div','row');row.style.justifyContent='center';btns.forEach(([t,c,f])=>{const b=el('button','btn '+c,t);b.type='button';b.onclick=()=>{ov.remove();f()};row.append(b)});m.append(row);ov.append(m);document.body.append(ov);row.querySelector('button').focus()}
-function defused(){cancelAnimationFrame(raf);busy=true;window.B3D&&B3D.safe();$('led').className='led safe';sWin();try{window.__rtsComplete&&window.__rtsComplete({score:lv+1})}catch(e){}for(let i=0;i<5;i++)setTimeout(()=>burst(innerWidth*(.2+Math.random()*.6),innerHeight*.3,36,['#34d27b','#ffb020','#fff','#5fb3ff']),i*130);
-  const n=stars();best[lv]=Math.max(best[lv]||0,n);try{localStorage.setItem('bombBest',JSON.stringify(best))}catch(e){}drawLevels();
-  const box=el('div');const st=el('div','stars');for(let i=0;i<3;i++)st.append(el('span',i<n?'':'off','★'));box.append(st,el('p',null,'Без ошибок: '+log[lv].filter(x=>x.first&&x.won).length+' из 5'+(timerOn?' · осталось '+fmtT(timeLeft):'')+'.'),el('p',null,'Очки: '+score+' · лучшая серия: '+bestStreak));
-  const last=lv===LEVELS.length-1;modal(last?'Финальная бомба обезврежена!':'Бомба обезврежена!','✅',box,last?[['Ещё раз','main',()=>go(lv)]]:[['Следующая бомба','main',()=>go(lv+1)],['Ещё раз','',()=>go(lv)]])}
-function boom(){cancelAnimationFrame(raf);busy=true;window.B3D&&B3D.boom();sBoom();const r=$('bomb').getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,90,['#ff3b30','#ffb020','#ffd27a','#333']);document.body.animate([{filter:'brightness(3)'},{filter:'none'}],{duration:500});
-  streak=0;showScore(false);modal('БУМ!','💥',el('p',null,'Время вышло. Ты перерезал '+log[lv].filter(x=>x.won).length+' из 5 проводов. Попробуй ещё раз — числа будут новые.'),[['Ещё раз','main',()=>go(lv)],['Без таймера','',()=>{if(timerOn)$('timerBtn').click();go(lv)}]])}
-function tutorial(onClose){const T=TUT[lv];const ov=el('div','overlay');const m=el('div','modal');m.append(el('div','tag','Бомба '+(lv+1)+' · как решать'),el('h3',null,T.title));const ul=el('ul','rules');T.rules.forEach(r=>ul.append(el('li',null,r)));m.append(ul);
-  const sh=el('div','sheet');sh.append(el('div','h','ПРИМЕР'));T.ex.forEach(x=>sh.append(el('div',null,x)));sh.append(el('div','tot',T.tot));m.append(sh);
-  const b=el('button','btn main',onClose?'Понял, режем!':'Вернуться');b.type='button';b.onclick=()=>{ov.remove();paused=false;if(onClose)onClose()};m.append(b);ov.append(m);document.body.append(ov);setTimeout(()=>b.focus(),50)}
-function go(n){cancelAnimationFrame(raf);document.querySelectorAll('.overlay').forEach(o=>o.remove());lv=n;busy=true;drawLevels();$('eq').textContent='';if(topic==='eq')tutorial(()=>startBomb());else startBomb()}
-function report(){const box=$('report');box.replaceChildren();const all=log.flat();const kinds=['Сложение','Вычитание','Умножение','Деление','Скобки','x в обеих частях','Скобки с двух сторон','Дроби','Минус перед скобкой','Хитрые дроби','Задачи на уравнение','Системы','Квадратные','Виет'];const tb=el('table');const h=el('tr');['Тема','Без ошибок','С подсказкой','Вывод'].forEach(x=>h.append(el('th',null,x)));tb.append(h);
-  kinds.forEach(k=>{const l=all.filter(x=>x.kind===k);const f=l.filter(x=>x.won&&x.first).length,hi=l.filter(x=>x.hint).length;let v='—',c='';if(l.length){const r=f/l.length;if(r>=.8){v='уверенно';c='st-ok'}else if(r>=.5){v='почти';c='st-mid'}else{v='тренировать';c='st-bad'}}const tr=el('tr');tr.append(el('td',null,k),el('td',null,l.length?f+' из '+l.length:'—'),el('td',null,l.length?String(hi):'—'),el('td',c,v));tb.append(tr)});box.append(tb);
-  const miss=all.filter(x=>!x.first).map(x=>x.q+' → x = '+x.a);if(miss.length)box.append(el('p','how','Ошибки: '+miss.join('; ')))}
-
-const pad=$('pad');['7','8','9','4','5','6','1','2','3','neg','0','del','go'].forEach(k=>{const b=el('button','key'+(k==='go'?' go':k==='del'?' del':k==='neg'?' neg':''),k==='del'?'⌫':k==='go'?'Резать ✂':k==='neg'?'±':k);b.type='button';b.dataset.k=k;b.setAttribute('aria-label',k==='del'?'Стереть':k==='go'?'Резать провод':k==='neg'?'Сменить знак':k);b.onclick=()=>press(k);pad.append(b)});
-addEventListener('keydown',e=>{if(document.querySelector('.overlay'))return;let k=null;if(/^[0-9]$/.test(e.key))k=e.key;else if(e.key==='Backspace')k='del';else if(e.key==='-')k='neg';else if(e.key==='Enter')k='go';if(k){e.preventDefault();press(k);const b=pad.querySelector('[data-k="'+k+'"]');if(b){b.classList.add('press');setTimeout(()=>b.classList.remove('press'),90)}}});
-$('hintBtn').onclick=()=>showHint(false);
-$('tutBtn').onclick=()=>{if(document.querySelector('.overlay'))return;if(topic!=='eq'){showHint(true);return}paused=true;tutorial(null)};
-$('timerBtn').onclick=()=>{timerOn=!timerOn;$('timerBtn').setAttribute('aria-pressed',String(timerOn));$('timerBtn').textContent=timerOn?'⏱ Таймер':'⏱ Без таймера';drawTimer()};
-$('mute').onclick=()=>{muted=!muted;try{localStorage.setItem('mg-sound',muted?'0':'1')}catch(e){}if(!muted)audio();$('mute').textContent=muted?'🔇':'🔊';$('mute').setAttribute('aria-label',muted?'Включить звук':'Выключить звук')};
-$('mute').textContent=muted?'🔇':'🔊';$('mute').setAttribute('aria-label',muted?'Включить звук':'Выключить звук');
-METHOD_HINTS['Сложение']=['Сложи сначала десятки, потом единицы.','Перешёл через десяток? Не забудь перенести 1.'];
-METHOD_HINTS['Вычитание']=['Вычитай по частям: сначала десятки, потом единицы.','Проверь сложением: ответ + вычитаемое = уменьшаемое.'];
-METHOD_HINTS['Умножение']=['Вспомни таблицу умножения или сложи число несколько раз.','Разбей большое число: 7 × 14 = 7 × 10 + 7 × 4.'];
-METHOD_HINTS['Деление']=['Деление — обратное умножению: какое число умножить на делитель?','Проверь: ответ × делитель = делимое.'];
-function floatText(x,y,t,c){const f=el('div','float'+(c?' '+c:''),t);f.style.left=(x-60)+'px';f.style.top=(y-10)+'px';document.body.append(f);setTimeout(()=>f.remove(),1000)}
-function showScore(up){$('score').textContent=score;const c=$('combo');c.textContent='🔥×'+(1+Math.min(streak,4)*.5);c.classList.toggle('on',streak>0);if(up&&streak>1){c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop')}}
-// пауза: P / Esc / кнопка
-let pauseOv=null;
-function setPause(p){if(!startOv.isConnected&&p&&!pauseOv&&!document.querySelector('.overlay')){paused=true;pauseOv=el('div','overlay');const m=el('div','modal');m.append(el('div','big','⏸'),el('h3',null,'Пауза'),el('p',null,'Таймер остановлен.'));const row=el('div','row');row.style.justifyContent='center';
-    const b1=el('button','btn main huge','Продолжить ▶');b1.type='button';b1.onclick=()=>setPause(false);const b2=el('button','btn','Меню');b2.type='button';b2.onclick=()=>{pauseOv.remove();pauseOv=null;showMenu()};row.append(b1,b2);m.append(row);pauseOv.append(m);document.body.append(pauseOv);b1.focus()}
-  else if(!p&&pauseOv){pauseOv.remove();pauseOv=null;paused=false;last=performance.now()}}
-$('pauseBtn').onclick=()=>setPause(!pauseOv);
-addEventListener('keydown',e=>{if((e.key==='p'||e.key==='P'||e.key==='з'||e.key==='З'||e.key==='Escape')&&!startOv.isConnected){e.preventDefault();setPause(!pauseOv)}});
-const startOv=$('start');
-function chips(box,items,getv,setv){box.replaceChildren();items.forEach(([v,t])=>{const b=el('button','chip',t);b.type='button';b.setAttribute('aria-pressed',String(getv()===v));b.onclick=()=>{setv(v);chips(box,items,getv,setv)};box.append(b)})}
-function showMenu(){cancelAnimationFrame(raf);busy=true;document.querySelectorAll('.overlay').forEach(o=>o.remove());pauseOv=null;
-  document.body.append(startOv);chips($('topicChips'),TOPICS,()=>topic,v=>topic=v);chips($('diffChips'),DIFFS.map((t,i)=>[i,t]),()=>diff,v=>diff=v);$('playBtn').focus()}
-addEventListener('resize',size);size();drawLevels();drawWires();
-// стартовая бомба по классу (?grade=7 → 1, 8 → 6, 9+ → 11)
-const grade=+new URLSearchParams(location.search).get('grade');
-$('playBtn').onclick=()=>{audio();try{localStorage.setItem('defuse-menu',JSON.stringify({topic,diff}))}catch(e){}startOv.remove();
-  LEVELS=topic==='eq'?EQ_LEVELS:arLevels();log=LEVELS.map(()=>[]);loadBest();score=0;streak=0;bestStreak=0;showScore(false);
-  timerOn=diff!==0;$('timerBtn').setAttribute('aria-pressed',String(timerOn));$('timerBtn').textContent=timerOn?'⏱ Таймер':'⏱ Без таймера';
-  go(topic!=='eq'?0:grade>=9?10:grade===8?5:[0,2,5][diff])};
-showMenu();
-})();
-</script>
-<script type="module">
-import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-const wrap=document.getElementById('stage3d');const load=document.getElementById('load3d');
-function show2dBomb(){
-  const loadEl=document.getElementById('load3d');
-  if(loadEl)loadEl.hidden=true;
-  wrap.innerHTML='<div aria-hidden="true" style="display:grid;place-items:center;height:100%;font-size:96px;line-height:1">💣</div><p style="text-align:center;margin:0;color:#9aa3b0;font-weight:700">Бомба</p>';
-}
-let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true})}catch(e){show2dBomb()}
-if(renderer){
-renderer.setPixelRatio(Math.min(devicePixelRatio,document.documentElement.classList.contains('rts-embed-root')?1.25:1.5));renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
-wrap.append(renderer.domElement);
-const scene=new THREE.Scene();const cam=new THREE.PerspectiveCamera(32,1,.1,100);cam.position.set(0,1.25,3.6);cam.lookAt(0,.3,0);
-scene.add(new THREE.HemisphereLight(0xcfe3ff,0x1a1208,1.1));
-const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(2.5,4,3);key.castShadow=true;key.shadow.mapSize.set(512,512);scene.add(key);
-const rim=new THREE.DirectionalLight(0xffb020,1.2);rim.position.set(-3,2,-2);scene.add(rim);
-const alarm=new THREE.PointLight(0xff2a1a,0,6);alarm.position.set(0,1.4,1.2);scene.add(alarm);
-const floor=new THREE.Mesh(new THREE.CircleGeometry(2.2,48),new THREE.ShadowMaterial({opacity:.45}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
-const holder=new THREE.Group();scene.add(holder);
-const loader=new GLTFLoader();const cache={};let model=null,mats=[],glow=[],state='idle',urg=0,t0=performance.now(),fx=0,fxType='',boomT=0,safe=false;
-function fit(obj){const box=new THREE.Box3().setFromObject(obj);const size=box.getSize(new THREE.Vector3());const c=box.getCenter(new THREE.Vector3());const k=2.5/Math.max(size.x,size.y,size.z);obj.scale.setScalar(k);obj.position.set(-c.x*k,-box.min.y*k,-c.z*k);obj.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;if(m.material){m.material=m.material.clone();m.material.emissive=m.material.emissive||new THREE.Color(0);}}})}
-function get(name){if(cache[name])return Promise.resolve(cache[name]);return new Promise((res,rej)=>loader.load('models/'+name+'.glb',g=>{cache[name]=g.scene;res(g.scene)},undefined,rej))}
-function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.position.z=3.6*Math.min(1.8,Math.max(1,1.6/cam.aspect));cam.updateProjectionMatrix()}
-new ResizeObserver(resize).observe(wrap);resize();
-window.B3D={
-  reset(name){safe=false;state='idle';urg=0;boomT=0;holder.visible=true;holder.scale.setScalar(1);alarm.color.set(0xff2a1a);
-    get(name).then(sc=>{if(model)holder.remove(model);model=sc.clone(true);fit(model);holder.add(model);load.hidden=true;mats=[];glow=[];model.traverse(m=>{if(m.isMesh){m.material.emissive.set(0);mats.push(m.material);if(/screen|mat8|mat14|red/i.test(m.material.name||''))glow.push(m.material)}})}).catch(()=>{holder.innerHTML='';show2dBomb()})},
-  cut(){fx=1;fxType='cut'},wrong(){fx=1;fxType='wrong'},urgency(u){urg=Math.max(0,Math.min(1,u))},
-  safe(){safe=true;alarm.color.set(0x34d27b)},boom(){state='boom';boomT=0}
-};
-let last=performance.now();
-function frame(t){if(document.hidden||document.querySelector('.overlay')){requestAnimationFrame(frame);return} // за модалкой/в фоне не рендерим
-  const dt=Math.min(.05,(t-last)/1000);last=t;const time=(t-t0)/1000;
-  holder.rotation.y+=dt*(.35+urg*.9);holder.position.y=Math.sin(time*1.6)*.03;
-  // мигание: чем меньше времени, тем чаще
-  const rate=safe?0:2+urg*10;const on=safe?1:(Math.sin(time*rate*Math.PI)>0?1:0);alarm.intensity=safe?3:on*(4+urg*6);
-  if(!safe)for(const mt of glow)mt.emissive.setRGB(on*.6,0,0); // список кэширован при загрузке — без обхода сцены каждый кадр
-  cam.position.x=0;cam.position.y=1.25;
-  if(fx>0){fx=Math.max(0,fx-dt*3.2);if(fxType==='wrong'){cam.position.x=(Math.random()-.5)*.18*fx;cam.position.y=1.25+(Math.random()-.5)*.12*fx}else{holder.scale.setScalar(1+Math.sin(fx*Math.PI)*.12)}}
-  if(state==='boom'){boomT+=dt;const k=Math.min(1,boomT/.35);holder.scale.setScalar(1+k*1.4);for(const mt of mats)mt.emissive.setRGB(k*3,k*1.6,k*.4);alarm.intensity=20*(1-k);if(boomT>.38){holder.visible=false;state='gone'}}
-  cam.lookAt(0,.3,0);renderer.render(scene,cam);requestAnimationFrame(frame)}
-requestAnimationFrame(frame);
-window.B3D.reset('dynamite');
-}
-</script>
+<script src="gen.js"></script>
+<script src="eqgen.js"></script>
+<script src="defuse.js"></script>
+<script type="module" src="bomb3d.js"></script>
 <script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="defuse-math"><\/script>')</script>
 </body>
 </html>
